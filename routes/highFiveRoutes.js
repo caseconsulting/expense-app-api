@@ -91,10 +91,12 @@ class HighFiveRoutes {
         '_processHighFive',
         `Failed to generate gift card with error: ${err}`
       );
-      Promise.reject({
+      let error = {
         code: 500,
         message: 'Failed to generate gift card, please check balance and try again later. Expense not reimbursed.'
-      });
+      };
+      res.status(error.code).send(error);
+      return error;
     }
 
     // Email gift card to recipient
@@ -120,10 +122,7 @@ class HighFiveRoutes {
         '_processHighFive',
         `Failed to email gift card information to user ${req.body.employeeId} with error: ${err}`
       );
-      Promise.reject({
-        code: 500,
-        message: `Failed to email code to employee ${req.body.employeeId}.`
-      });
+      // keep going: the expense is still reimbursed and the frontend reports emailSent: false
     }
 
     // reimburse expense
@@ -131,11 +130,17 @@ class HighFiveRoutes {
       let expenseUpdated = await expenseRoutes._update(req);
       expense = await expenseRoutes.databaseModify.updateEntryInDB(expenseUpdated);
     } catch (err) {
-      logger.log(2, '_processHighFive', `Failed to reimburse high five expense ${req.body.id}`);
-      Promise.reject({
+      logger.log(
+        2,
+        '_processHighFive',
+        `Failed to reimburse high five expense ${req.body.id} after generating gift card ${giftCard.gcId}`
+      );
+      let error = {
         code: 500,
         message: 'Please manually reimburse expense. Gift Card was sent to employee.'
-      });
+      };
+      res.status(error.code).send(error);
+      return error;
     }
 
     // log gift card to db
@@ -146,10 +151,7 @@ class HighFiveRoutes {
       logger.log(2, '_processHighFive',
         `Failed to log gift card to DB: gcId: ${giftCard.gcId}, status: ${giftCard.status}, expenseId: ${expense.id}`
       );
-      Promise.reject({
-        code: 500,
-        message: 'Everything succeeded, but gift card information failed to store in DB.'
-      });
+      // the expense is already reimbursed and the gift card sent, so the request still succeeds
     }
 
     // return expense for frontend
